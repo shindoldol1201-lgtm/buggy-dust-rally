@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), LAPS = 3;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('buggy.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('buggy.' + k, JSON.stringify(v)); } catch {} } };
-const opt = Object.assign({ course: 0, car: 0, level: 1, paint: 0, fill: true, nick: '레이서' + (10 + Math.random() * 90 | 0), mute: false, gfx: -1 }, store.get('opt', {}));
+const opt = Object.assign({ course: 0, car: 0, level: 1, paint: 0, fill: true, nick: '레이서' + (10 + Math.random() * 90 | 0), mute: false, gfx: -1, help: 0 }, store.get('opt', {}));
 const fmt = t => { const c = Math.round(t * 100), m = Math.floor(c / 6000); return m + ':' + String(Math.floor(c % 6000 / 100)).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0'); };
 
 let renderer, scene, cam, world, cars = [], me, state = 'menu', clock = 0, count = 0, lapAt = 0, bestLap = 0, order = [], view = 0, shake = 0, camYaw = 0, toastT = 0, wrong = 0, lost = 0, orbit = 2.2, bigT = 0, autopilot = false, quality = 1, post = null, pmrem, fx, ambient, frozen = false;
@@ -66,7 +66,13 @@ function drive(dt) {
   let analog = padId !== null; if (analog) s = pad;
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.connected);
   if (gp) { const b = i => gp.buttons[i]?.value || 0; if (Math.abs(gp.axes[0]) > .14) { s = -gp.axes[0]; analog = true; } if (b(7) > .1) gas = b(7); if (b(6) > .1) gas = -b(6); drift = drift || b(0) > .5; boost = boost || b(2) > .5 || b(5) > .5; }
-  const r = (s === 0 ? 8 : s * I.steer < 0 ? 14 : 7) * dt; I.steer = analog ? lerp(I.steer, s, Math.min(1, 14 * dt)) : I.steer + clamp(s - I.steer, -r, r);
+  const r = (s === 0 ? 8 : s * I.steer < 0 ? 12 : 4.5) * dt;
+  if (analog) s = Math.sign(s) * Math.abs(s) ** 1.5;           // gentle near the middle
+  if (opt.help === 0 && state === 'race' && me.vf > 3) {       // help: hold the road between key presses, ease off before bends
+    const g = me.off < 14 ? me.guide(world) : 0; s = s && s * g < 0 ? s * .8 : clamp(s + g * (s ? .3 : .45), -1, 1);
+    if (gas > 0 && !drift) { const [lim] = me.limit(world, 1, .8); if (me.vf > lim + 3) gas = -.7; else if (me.vf > lim + .5) gas = 0; }
+  }
+  I.steer = analog ? lerp(I.steer, s, Math.min(1, 10 * dt)) : I.steer + clamp(s - I.steer, -r, r);
   I.gas = gas; I.drift = !!drift; I.boost = !!boost;
 }
 
@@ -86,7 +92,7 @@ function audio() {
 function beep(f, t = .16, g = .25) { if (!snd) return; const o = ac.createOscillator(), a = ac.createGain(), n = ac.currentTime; o.type = 'square'; o.frequency.value = f; a.gain.setValueAtTime(g, n); a.gain.exponentialRampToValueAtTime(.001, n + t); o.connect(a); a.connect(snd.out); o.start(); o.stop(n + t); }
 function thud(v) { if (!snd) return; const o = ac.createOscillator(), a = ac.createGain(), n = ac.currentTime; o.frequency.setValueAtTime(110, n); o.frequency.exponentialRampToValueAtTime(35, n + .2); a.gain.setValueAtTime(Math.min(.9, v), n); a.gain.exponentialRampToValueAtTime(.001, n + .28); o.connect(a); a.connect(snd.out); o.start(); o.stop(n + .3); }
 function hum() {
-  if (!snd) return; const n = ac.currentTime, on = state === 'race' || state === 'count', v = Math.abs(me.vf), g = v / 11, gear = Math.min(4, g | 0), rev = state === 'count' ? (key.up ? .8 : .2) : clamp(g - gear * .82, .15, 1.3), f = 48 + rev * 75 + gear * 7 + (me.air > .2 ? 25 : 0);
+  if (!snd) return; const n = ac.currentTime, on = state === 'race' || state === 'count', v = Math.abs(me.vf), g = v / 8.5, gear = Math.min(4, g | 0), rev = state === 'count' ? (key.up ? .8 : .2) : clamp(g - gear * .82, .15, 1.3), f = 48 + rev * 75 + gear * 7 + (me.air > .2 ? 25 : 0);
   snd.o1.frequency.setTargetAtTime(f, n, .05); snd.o2.frequency.setTargetAtTime(f * .502, n, .05); snd.lp.frequency.setTargetAtTime(350 + rev * 700 + (me.in.gas > 0 ? 500 : 0), n, .06);
   snd.eg.gain.setTargetAtTime(on ? .15 : 0, n, .08); snd.dirt.gain.setTargetAtTime(on && !me.air ? Math.min(.3, v * .004 + Math.abs(me.vl) * .03) : 0, n, .06); snd.jet.gain.setTargetAtTime(on && me.boosting ? .3 : 0, n, .06);
 }
@@ -139,7 +145,7 @@ function grid(r) {      // r: a shared race, otherwise a race against the comput
 function load() { if (world) world.dispose(); world = buildWorld(scene, COURSES[opt.course], pmrem); const wc = world.course; FX.mud.value.copy(v3(lin(wc.rut))); const U = ambient.material.uniforms; U.wind.value.set(...wc.wind); U.sz.value = wc.air[4]; U.col.value.set(...wc.air.slice(0, 3).map((v, i) => v * (world.sunC.getComponent(i) * .4 + .3)), wc.air[3]); SOFT.sunC.value.copy(world.sunC); SOFT.ambC.value.copy(v3(lin(wc.sky[0]))).add(v3(lin(wc.sky[1]))).multiplyScalar(.5); renderer.shadowMap.needsUpdate = true; grid(); drawMapBase(); }
 function stage(s) {
   clearKeys(); state = s; count = 3.6; shown = 9; $('menu').hidden = $('panel').hidden = true; $('hud').hidden = false; $('touch').hidden = !touch; document.body.classList.toggle('touching', touch); document.activeElement?.blur(); view = view || 0; snapCam();
-  const b = store.get('best.' + COURSES[opt.course].id, 0); $('best').textContent = b ? '최고 랩 ' + fmt(b) : '';
+  const b = store.get('best2.' + COURSES[opt.course].id, 0); $('best').textContent = b ? '최고 랩 ' + fmt(b) : '';
 }
 function start() { audio(); if (net && net.code) { hostStart(); return; } store.set('opt', opt); grid(); stage('count'); }
 function toMenu() { if (race) { net.set({ out: race.id }); race = null; } state = 'menu'; if (world.course !== COURSES[opt.course]) load(); else grid(); $('menu').hidden = false; $('hud').hidden = $('touch').hidden = $('panel').hidden = true; $('big').textContent = ''; roomUI(); }
@@ -169,20 +175,20 @@ function sync() {       // runs whenever somebody in the room changes something
     race.pilot = pilot(); for (const c of cars) if (c.pid && c !== me && !c.bot && !racing(c.pid)) retire(c);
     if (net.lead && net.mine.race?.id !== race.id) net.set({ race: { id: race.id, co: race.co, lv: race.lv, g: race.g, go: +race.on } });
     if (!race.on && net.lead && (race.ids.every(id => !racing(id) || net.peers.get(id).ld === race.id) || performance.now() - race.since > 15000)) net.set({ race: { ...net.mine.race, go: 1 } });
-    if (!race.on && net.peers.get(net.host).race?.go) { race.on = true; toastT = 0; state = 'count'; count = 3.6; }
+    if (!race.on && net.peers.get(net.host).race?.go) { race.on = true; toastT = 0; state = 'count'; count = 3.6 - (net.lead ? 0 : Math.min(.6, (net.lat || 0) * 2)); }
   } else if (state === 'menu' && !net.lead) { const co = pick(h.co, COURSES), lv = pick(h.lv, LEVELS); if (lv !== opt.level || co !== opt.course) { const re = co !== opt.course; opt.course = co; opt.level = lv; marked(); if (re) load(); } }
   roomUI(); if (state === 'done' && !$('panel').hidden) results();
 }
 function retire(c) { c.bot = true; c.ai = LEVELS[race ? race.lv : opt.level]; if (c.tag) c.tag.textContent = c.name += ' (AI)'; say(c.name.replace(' (AI)', '') + ' 선수가 나갔습니다. AI가 이어서 달립니다', 2.5); }
 function hear(m) {
-  if (!race || m.r !== race.id) return; const c = cars.find(c => c.pid === m.id); if (c && !own(c) && !c.bot) c.unpack(m.s);
-  if (m.id === race.pilot && m.a && typeof m.a === 'object') for (const c of cars) if (c.bot && !own(c) && m.a[c.key]) c.unpack(m.a[c.key]);
+  if (!race || m.r !== race.id) return; const lag = (net.lat || 0) + clamp(+m.l || 0, 0, .4), c = cars.find(c => c.pid === m.id); if (c && !own(c) && !c.bot) c.unpack(m.s, lag);
+  if (m.id === race.pilot && m.a && typeof m.a === 'object') for (const c of cars) if (c.bot && !own(c) && m.a[c.key]) c.unpack(m.a[c.key], lag);
 }
 function report(now) {
   if (!race || !race.on || now - sentAt < 55) return; sentAt = now; const a = {}; if (race.pilot === net.id) for (const c of cars) if (c.bot) a[c.key] = c.pack();
-  net.send({ t: 's', r: race.id, s: me.pack(), a });
+  net.send({ t: 's', r: race.id, s: me.pack(), a, l: net.lat || 0 });
 }
-setInterval(() => { if (race && !race.on) sync(); if (race && state === 'done' && !$('panel').hidden) results(); }, 1000);
+setInterval(() => { if (net && net.code) net.echo(); if (race && !race.on) sync(); if (race && state === 'done' && !$('panel').hidden) results(); }, 1000);
 // a hidden tab gets no frames, so the race is carried on in coarse steps for the others' sake
 let hidAt = 0; setInterval(() => { const n = performance.now(); if (document.hidden && race && race.on) { const T = Math.min(1.5, (n - (hidAt || n)) / 1000); for (let i = 0; i < T * 60; i++) tick(1 / 60); report(n); hidAt = n; } else hidAt = 0; }, 250);
 function openNet() {
@@ -220,7 +226,7 @@ function results() {
 }
 function finish() {
   state = 'done'; big('', 0); clearKeys(); $('panel').hidden = true; beep(660, .15); setTimeout(() => beep(880, .4), 160);
-  const id = COURSES[opt.course].id, old = store.get('best.' + id, 0), rec = !old || bestLap < old; if (rec) store.set('best.' + id, bestLap); record = '가장 빠른 랩 ' + fmt(bestLap) + (rec ? ' (이 코스 새 기록)' : ', 최고 기록 ' + fmt(old));
+  const id = COURSES[opt.course].id, old = store.get('best2.' + id, 0), rec = !old || bestLap < old; if (rec) store.set('best2.' + id, bestLap); record = '가장 빠른 랩 ' + fmt(bestLap) + (rec ? ' (이 코스 새 기록)' : ', 최고 기록 ' + fmt(old));
   setTimeout(() => { if (state !== 'done') return; results(); $('pGo').hidden = true; $('touch').hidden = $('hud').hidden = true; $('panel').hidden = false; ($('pRe').hidden ? $('pMenu') : $('pRe')).focus(); }, 1700);
 }
 
@@ -256,7 +262,7 @@ function camera(dt) {
   if (cam.view?.enabled) cam.clearViewOffset();
   const v = Math.hypot(me.vx, me.vz), fw = v > 4 && me.vf > 0 ? Math.atan2(me.vx, me.vz) : me.yaw; let d = me.yaw + Math.atan2(Math.sin(fw - me.yaw), Math.cos(fw - me.yaw)) * .45 - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-6.5 * dt));
   shake *= Math.exp(-7 * dt); const sh = calm ? 0 : shake + (me.boosting ? .035 : 0), r = () => (Math.random() - .5) * sh, s = Math.sin(camYaw), c = Math.cos(camYaw);
-  cam.fov = lerp(cam.fov, 62 + Math.min(v, 55) * .34 + (me.boosting && !calm ? 7 : 0), 1 - Math.exp(-5 * dt));
+  cam.fov = lerp(cam.fov, 62 + Math.min(v, 42) * .5 + (me.boosting && !calm ? 7 : 0), 1 - Math.exp(-5 * dt));
   if (view === 2) { const y = me.yaw; cam.position.set(me.x + Math.sin(y) * .55, me.y + 1.15, me.z + Math.cos(y) * .55); cam.rotation.set(me.pitch * .7 - .06, y + Math.PI, -me.roll * .6, 'YXZ'); cam.position.y += r(); return; }
   const D = view ? 9.6 : 6.6, hgt = view ? 4.3 : 2.7, tx = me.x - s * D, tz = me.z - c * D;
   camP.x = tx; camP.z = tz; camP.y = lerp(camP.y, me.y + hgt - clamp(me.vy, -9, 9) * .06, 1 - Math.exp(-9 * dt)); camP.y = Math.max(camP.y, world.height(tx, tz) + 1.1);
@@ -320,12 +326,13 @@ function boot() {
   if (opt.gfx < 0 || opt.gfx > 2) opt.gfx = touch ? 1 : 2; FX.tier = TIERS[opt.gfx | 0]; pmrem = new THREE.PMREMGenerator(renderer);
   if (FX.hdr) { post = new Post(renderer); post.blurOn = !calm; } else { renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .7; }
   cam = new THREE.PerspectiveCamera(60, 1, .2, 3200);
-  for (const [k, l] of [['course', COURSES], ['car', CARS], ['level', LEVELS], ['paint', PAINTS]]) opt[k] = pick(opt[k], l);
+  for (const [k, l] of [['course', COURSES], ['car', CARS], ['level', LEVELS], ['paint', PAINTS], ['help', [0, 1]]]) opt[k] = pick(opt[k], l);
   makeDust(); makeMarks(); ambient.geometry.setDrawRange(0, FX.tier.amb); resize(); addEventListener('resize', resize); load();
   picks('courses', COURSES, 'course', o => `${o.name}<small>${o.note}</small>`, () => { load(); tell(); });
   picks('cars', CARS, 'car', o => `${o.name}<span class="stat">${['속도', '가속', '접지'].map((n, i) => `${n}<i style="width:${o.stat[i] * 20}%"></i>`).join('')}</span>`, () => { grid(); tell(); });
   picks('paints', PAINTS, 'paint', o => `<i style="background:${o[1]}"></i>`, () => { grid(); tell(); }); PAINTS.forEach((p, i) => { $('paints' + i).title = p[0]; $('paints' + i).setAttribute('aria-label', p[0]); });
   picks('levels', LEVELS, 'level', o => o.name, () => { grid(); tell(); });
+  picks('help', [{ name: '켜기' }, { name: '끄기' }], 'help', o => o.name);
   picks('gfx', TIERS, 'gfx', o => o.name, () => { FX.tier = TIERS[opt.gfx]; quality = 1; slow = 0; ambient.geometry.setDrawRange(0, FX.tier.amb); resize(); load(); });
   $('load').hidden = true; $('setup').hidden = false; $('go').onclick = $('pRe').onclick = start; $('pGo').onclick = resume; $('pMenu').onclick = toMenu; $('bPause').onclick = () => pause();
   const mute = () => setT('bMute', opt.mute ? '소리 켜기' : '소리 끄기'); mute(); $('bMute').onclick = e => { opt.mute = !opt.mute; store.set('opt', opt); if (snd) snd.out.gain.value = opt.mute ? 0 : .5; mute(); e.currentTarget.blur(); };

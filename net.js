@@ -14,12 +14,14 @@ class Net {
       w.onclose = () => { clearTimeout(slow); no(Error('closed')); if (this.ws !== w) return; const was = this.code; this.code = ''; this.peers.clear(); if (was) this.on.lost(); };
     });
   }
+  echo() { this.send({ t: 'e', n: performance.now() }); }      // measures the trip to the server and back
   send(m) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
   async join(o, p) { await this.connect(); this.send({ t: 'join', ...o, p }); }
   leave() { this.send({ t: 'leave' }); this.code = ''; this.peers.clear(); }
   set(p) { if (!this.code) return; Object.assign(this.mine, p); this.send({ t: 'p', p }); }
   take(m) {
-    if (m.t === 'in') { this.id = m.id; this.code = m.room; this.peers = new Map(m.peers.map(q => [q.id, q.p])); this.on.room(true); }
+    if (m.t === 'e') { const d = (performance.now() - m.n) / 2000; if (d >= 0 && d < 2) this.lat = this.lat === undefined ? d : Math.min(d, this.lat * 1.15 + .002); }
+    else if (m.t === 'in') { this.id = m.id; this.code = m.room; this.peers = new Map(m.peers.map(q => [q.id, q.p])); this.on.room(true); }
     else if (m.t === 'no') this.on.refused(m.why);
     else if (!this.code) return;
     else if (m.t === 'p') { const q = this.peers.get(m.id); if (q) Object.assign(q, m.p); else this.peers.set(m.id, m.p); this.on.room(false); }

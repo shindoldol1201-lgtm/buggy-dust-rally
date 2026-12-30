@@ -24,7 +24,7 @@ wss.on('connection', s => {
   s.on('pong', () => { s.alive = true; }); s.on('error', () => {}); s.on('close', () => leave(s));
   s.on('message', d => {
     if (--s.budget < 0) return; let m; try { m = JSON.parse(d); } catch { return; } if (!obj(m)) return; const room = rooms.get(s.room);
-    if (m.t === 's' && room) return cast(room, { t: 's', id: s.id, s: m.s, a: m.a, r: m.r }, s);
+    if (m.t === 's' && room) return cast(room, { t: 's', id: s.id, s: m.s, a: m.a, r: m.r, l: m.l }, s);
     if (m.t === 'p' && room && obj(m.p)) { const p = { ...s.p, ...m.p }; if (JSON.stringify(p).length > 3000) return; s.p = p; return cast(room, { t: 'p', id: s.id, p: m.p }, s); }
     if (m.t === 'join') {
       leave(s); let c = String(m.room || '').toUpperCase(), open = !!m.make; if (m.quick) { c = [...rooms].find(([, r]) => r.open && r.size < FULL)?.[0]; if (!c) open = true; }
@@ -32,6 +32,7 @@ wss.on('connection', s => {
       const r = rooms.get(c); if (!r) return send(s, { t: 'no', why: 'none' }); if (r.size >= FULL) return send(s, { t: 'no', why: 'full' });
       s.p = obj(m.p) && JSON.stringify(m.p).length < 3000 ? m.p : {}; s.room = c; cast(r, { t: 'p', id: s.id, p: s.p }); r.set(s.id, s); return send(s, { t: 'in', id: s.id, room: c, peers: [...r.values()].map(q => ({ id: q.id, p: q.p })) });
     }
+    if (m.t === 'e') return send(s, { t: 'e', n: m.n });
     if (m.t === 'leave') leave(s);
   });
 });

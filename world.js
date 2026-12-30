@@ -46,12 +46,12 @@ const COURSES = [
 
 // Learned in practice laps, one character per 15 m of road: how much faster or slower than the bend alone suggests.
 const PACE = {
-  canyon: "cchgXFDDMOKKFGIFKTSSOSRW[^KEEECAEFFMX][_Z\\WMOWJJILHSMWTQNLVKJO]a`bddbbg`dUTGBDGRILEBERgtpuuwvwwphdg[CKPMLNFFAERLLMOUQVUpxo\\`ZQTTTMHHHDLW[prrrrxnhrov",
-  coast: "_ggnnxmiiqqdddlllldddLEDDDDDFFFFFMPSaaeNNMGFADDDGY`ddddddfkkmffmddjmd````BDDDDBFKPfddddddddd````ddDFFFHFFDDDDKdillliijjjjjdZUTQHHDDDEDEIIJEEDPPddccaaaZ",
-  snow: "RMRPPVVd_ZLMUWW[adHGGJJFGXquxkkkhckpuxxrUV\\VOKWUQUiur]WPGKQOMFGRXbqjVcf\\b_cehxxxxpnHOORWTTO[o]DDFIMTUUORGIEBEIW]UPNKNJJGGJQef^gam_eejnnTPWZRJLLV_kxtxxxxvFDJLOHMVnjxltmqnjOP",
-  forest: "LFCCDINYfof[QQGGEIIFDMT\\ddaaa\\YSSTXUX_faSS[[[_ctwxxxpRWWXX[UZ^aSPOKOOMNTRXX^`k_[[QMWIQRNPUPUY^ikxxxxxhNLNOIEHT_osa`i]XPSKJFObYMUQLJIJVYmWPVTMKNLQ[ctii______addsspKKLLEFIZ[gb^cccc^qxxxxxxxZPP",
-  volcano: "l\\SGGIFDDIIFUSqxxkoFDJKJJIGOXaxxxxuuaUbb^`WXP]SVTXT^rxrxlWa[XLMMLDKJWtflhhnnIHKNQQQQYWke]]V_hvvvmkilsqvvvooxxxxxxxxxxxr",
-  dunes: "[NKLLLLLEDEIMPRRTXXWUEDDDDEFGTOUDDDDDDDKY`bYUOIDDDDDDDNHXbbbb\\\\XODDDDEEEHHHMSc]cceee[LDDDDDDDIObb\\\\\\__HEEEEDDLOYDDDDHP^`bbbbbbbbULHDGDDDFFFWloohbjj[GGGDDDDDEOP__gd"
+  canyon: "rrrrr_DDDDDDNrrrrrrrrrrrrrrr_URRRRV_orrmmmmmprrrrrrrrrrraaaaaaggrrrrrrrrrrrrrrrrrrUUUUarrrrrrrrrrrrrrrrrLHHHHKTrrrrlnnssqorrrrrrrrrrrrrrrrrrrrrrrrrr",
+  coast: "qwwwmmmen__lkkmmmhhbbhmhhhwvwwuujeeeeoouumnkjjjeeknmimmnneeewwuwqmsllnmmmwvcTPJLIVjwwrmrhmmoommsooiinjiTKJJJQUjwwwpsoommmmoooolommrrmmmmmmmmrrrrppmuwvv",
+  snow: "ppmmkkkkkkkkkkkkkkkkbEGGGLUtkkkkkkkkkkkkkkkogpwckpppppppkkkkkkkkkkkkkkkkkkkkkkkkkkkkkWJEEEGSS]Zajmwwwrkkkkkkkkppppkkkkkkkkllllkkkkkggggggkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkm",
+  forest: "kkkkkswsjccccnkkVFFFFHYijkkkhhhkttkkkksswwwpkknnuuuuqwqvvgimdddc___kllllkkklllloomkkkkkkh]____ljolllnnlljspsssuuukkkbbbiikkkmmvvwwwssggggebaaaldkoossivkkkkkkllllnnc^^Z_\\ahhonnunnnnkkkhhhhhkk",
+  volcano: "hooffeee^cdlottttttkcbbessuoooggopggggggeeehkuuuuuwqiiieeegcgg``fkuukkkkfe``glnleeeefeeejjjnrpicciilggooa^^eeeeeeeehhhp",
+  dunes: "rrrrrDDEEEEEarrrrrrrrrrrrTTXXXbdwfZaa__ciuwrwwmmmmmmwwwwtttooorrrrrrrrrrwwwwwwwrrrrrrjjorDDDDCMppppprrrrrnbbbbjjwwwwrllrrrrrrrrrrrrrrr\\\\\\\\^drrrrrrrrrrrrwwwwwwwwwrr"
 };
 
 function makeNoise(seed) {
@@ -108,7 +108,7 @@ function raceLine(S, step, grip, know) {
   const lx = S.map(s => s.x + s.tz * s.line), lz = S.map(s => s.z - s.tx * s.line);
   for (let i = 0; i < M; i++) {
     const a = (i - 3 + M) % M, b = (i + 3) % M, h1 = Math.atan2(lx[i] - lx[a], lz[i] - lz[a]), h2 = Math.atan2(lx[b] - lx[i], lz[b] - lz[i]), d = Math.atan2(Math.sin(h2 - h1), Math.cos(h2 - h1));
-    S[i].bend = d / (3 * step); S[i].cv = Math.min(70, Math.sqrt(30 * lerp(1, grip, .8) / Math.max(Math.abs(S[i].bend), .001)));
+    S[i].bend = d / (3 * step); S[i].cv = Math.min(60, Math.sqrt(LAT * .66 * lerp(1, grip, .8) / Math.max(Math.abs(S[i].bend), .001)));
   }
   // practice laps taught the drivers which stretches need care: jumps into bends, crests, washboard
   if (know) for (let i = 0; i < M; i++) { const p = i / M * know.length, a = p | 0, f = k => (know.charCodeAt(k % know.length) - 40) / 50; S[i].cv = Math.min(75, S[i].cv * lerp(f(a), f(a + 1), p - a)); }

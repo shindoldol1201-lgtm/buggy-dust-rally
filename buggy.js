@@ -1,9 +1,9 @@
 // The buggy: model and driving physics.
 const CARS = [
-  { id: 'fox', name: '모래여우', body: 'body', trim: '#ffffff', top: 42, acc: 15, grip: 7.2, stat: [4, 4, 4], pipe: [.30, .64, -2.09], plates: [[0, .235, -2.151, 0, Math.PI, .62], [0, 1.277, -.47, -Math.PI / 2, 0, .8], [0, .268, 1.56, -Math.PI / 2 + .28, 0, .44]] },
-  { id: 'rhino', name: '코뿔소', body: 'bodyR', trim: '#e8e4da', top: 45, acc: 13, grip: 6.4, stat: [5, 3, 3], pipe: [.44, 1.15, -1.06, 1], plates: [[0, .47, -2.092, 0, Math.PI, .5], [.32, .612, .98, -Math.PI / 2, 0, .42]] },
-  { id: 'hopper', name: '메뚜기', body: 'bodyH', trim: '#f2f2f2', top: 40, acc: 18, grip: 7.8, stat: [3, 5, 5], pipe: [.27, .45, -2.18], plates: [[0, .10, -2.112, 0, Math.PI, .5], [0, 1.352, -.26, -Math.PI / 2, 0, .9]] },
-  { id: 'scorpion', name: '전갈', body: 'bodyS', trim: '#ffffff', top: 43.5, acc: 15.5, grip: 6.7, stat: [4.5, 4, 3.5], pipe: [.22, .335, -2.13], plates: [[0, .43, -2.043, 0, Math.PI, .36], [0, .425, 1.42, -Math.PI / 2 + .30, 0, .5]] }
+  { id: 'fox', name: '모래여우', body: 'body', trim: '#ffffff', top: 33, acc: 9.5, grip: 7.6, stat: [4, 4, 4], pipe: [.30, .64, -2.09], plates: [[0, .235, -2.151, 0, Math.PI, .62], [0, 1.277, -.47, -Math.PI / 2, 0, .8], [0, .268, 1.56, -Math.PI / 2 + .28, 0, .44]] },
+  { id: 'rhino', name: '코뿔소', body: 'bodyR', trim: '#e8e4da', top: 33.6, acc: 8.6, grip: 7, stat: [5, 3, 3], pipe: [.44, 1.15, -1.06, 1], plates: [[0, .47, -2.092, 0, Math.PI, .5], [.32, .612, .98, -Math.PI / 2, 0, .42]] },
+  { id: 'hopper', name: '메뚜기', body: 'bodyH', trim: '#f2f2f2', top: 32.6, acc: 12, grip: 8.2, stat: [3, 5, 5], pipe: [.27, .45, -2.18], plates: [[0, .10, -2.112, 0, Math.PI, .5], [0, 1.352, -.26, -Math.PI / 2, 0, .9]] },
+  { id: 'scorpion', name: '전갈', body: 'bodyS', trim: '#ffffff', top: 33.4, acc: 9.6, grip: 7.2, stat: [4.5, 4, 3.5], pipe: [.22, .335, -2.13], plates: [[0, .43, -2.043, 0, Math.PI, .36], [0, .425, 1.42, -Math.PI / 2 + .30, 0, .5]] }
 ];
 const PAINTS = [['주황', '#ff7a00'], ['노랑', '#f5c400'], ['빨강', '#c81e1e'], ['초록', '#5f9e22'], ['청록', '#1f7f9e'], ['보라', '#5b3fa0'], ['하양', '#e9e8e2'], ['검정', '#1d1d20']];
 const RIVALS = [['모래바람', '#d9263a', '#ffffff', 1], ['번개', '#ffd21f', '#1b1512', 2], ['굴착기', '#5b3fa0', '#ffd21f', 3], ['돌풍', '#f2f2ee', '#c81e1e', 0], ['먼지왕', '#2a2a2e', '#ff7a00', 1]];
@@ -38,7 +38,8 @@ function makeBuggy(spec, color, trim, num) {
 
 const link = (m, x0, y0, z0, x1, y1, z1) => { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); m.rotation.set(0, 0, Math.atan2(y1 - y0, x1 - x0)); m.scale.set(Math.hypot(x1 - x0, y1 - y0), 1, 1); };
 
-const maxTurn = (v, grip) => Math.min(v * .24, 46 * lerp(1, grip, .6) / Math.max(v, 1));   // fastest yaw rate the tyres allow
+const LAT = 31, BRAKE = 17;      // sideways hold and brakes, m/s² (a little kinder than real dirt)
+const maxTurn = (v, grip) => Math.min(v * .23, LAT * lerp(1, grip, .6) / Math.max(v, 1));   // fastest yaw rate the tyres allow
 
 class Buggy {
   constructor(spec, name, color, trim, num, player) {
@@ -70,20 +71,21 @@ class Buggy {
     const rough = smooth(ROAD - .5, ROAD + 4, world.dist(this.x, this.z)); this.rough = rough;
     this.boosting = I.boost && this.nitro > 0 && I.gas > 0;
     if (this.boosting) this.nitro = Math.max(0, this.nitro - 26 * dt);
-    const top = sp.top * (this.boosting ? 1.3 : 1), A = sp.acc * (this.boosting ? 1.9 : 1);
+    const top = sp.top * (this.boosting ? 1.2 : 1), A = sp.acc * (this.boosting ? 1.8 : 1);
     if (q) {
       let a = 0;
-      if (I.gas > 0) a = vf < 0 ? 24 : A * I.gas * Math.max(-.5, 1 - (vf / top) ** 2);
-      else if (I.gas < 0) a = vf > 1 ? -25 : -8 * Math.max(0, 1 + vf / 11);
+      if (I.gas > 0) a = vf < 0 ? BRAKE : A * I.gas * Math.max(-.5, 1 - (vf / top) ** 2);
+      else if (I.gas < 0) a = vf > 1 ? -BRAKE : -8 * Math.max(0, 1 + vf / 11);
       else a = -vf * .35;
+      if (av > top) a -= Math.sign(vf) * (av - top) * .9;      // downhill or after a boost: the engine and the air hold it back
       const [w0, w1, w2, w3] = this.w, sf = (w0.g + w1.g - w2.g - w3.g) / (4 * WZ), sl = (w0.g + w2.g - w1.g - w3.g) / (4 * WX);
       a -= clamp(sf, -1, 1) * GRAV * .62; a -= vf * rough * .3; if (I.drift) a -= Math.sign(vf) * Math.min(av, 5);
       vf += a * q * dt; vl -= clamp(sl, -1, 1) * GRAV * .35 * q * dt;
       this.pitchV += clamp(a, -25, 20) * .09 * dt; this.rollV += clamp(this.yawR * vf, -30, 30) * .1 * dt;
       const grip = (I.drift ? 1.5 : sp.grip * 1.4) * c.grip * lerp(1, .72, rough), k = Math.exp(-grip * q * dt), old = Math.abs(vl); vl *= k;
-      vf += Math.sign(vf) * (old - Math.abs(vl)) * .6;   // sliding keeps some pace
+      vf = Math.sign(vf) * Math.min(Math.hypot(vf, old) - (old - Math.abs(vl)) * .12, Math.abs(vf) + (old - Math.abs(vl)) * .6);   // sliding keeps some pace, and never adds any
       const turn = I.steer * maxTurn(av, c.grip) * (I.drift ? 1.55 : 1) * (vf < -.5 ? -1 : 1);
-      this.yawR += (turn - this.yawR) * (1 - Math.exp(-9 * q * dt));
+      this.yawR += (turn - this.yawR) * (1 - Math.exp(-7.5 * q * dt));
       const d = Math.exp(-1.2 * dt); this.pitchV *= d; this.rollV *= d;
       if (was > .35) { this.landed = was; this.thump = -this.vy; } this.air = 0;
       this.drifting = Math.abs(vl) > (I.drift ? 3.6 : 6) && vf > 11;
@@ -113,29 +115,40 @@ class Buggy {
     this.prog += bi; this.idx = (this.idx + bi + M) % M; this.off = Math.sqrt(best);
   }
   bounce(nx, nz, e) { const v = this.vx * nx + this.vz * nz; if (v > 0) { this.vx -= nx * v * (1 + e); this.vz -= nz * v * (1 + e); this.hit = Math.max(this.hit, v); } }
+  // speed the road ahead allows here with braking room counted in, and the slowest corner soon to come
+  limit(world, a, brake) {
+    const { S, M, step } = world.track; let lim = 99, room = 99;
+    for (let k = 1; k < 34; k++) { const c = S[(this.idx + k) % M].cv * a, m = Math.sqrt(c * c + 2 * BRAKE * .7 * brake * Math.max(0, k - 2) * step); if (m < lim) lim = m; if (k < 20 && c < room) room = c; }
+    return [lim, room];
+  }
+  // driving help for people: how much to steer to keep following the road at the present distance from its middle
+  guide(world) {
+    const { S, M, step } = world.track, s = S[this.idx], v = Math.hypot(this.vx, this.vz), a = S[(this.idx + Math.round((6 + v * .4) / step)) % M], side = clamp((this.x - s.x) * s.tz - (this.z - s.z) * s.tx, -4.5, 4.5);
+    const tx = a.x + a.tz * side - this.x, tz = a.z - a.tx * side - this.z, L = Math.hypot(tx, tz); let d = Math.atan2(tx, tz) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    return Math.abs(d) > 1.2 ? 0 : clamp(2 * Math.max(v, 5) * Math.sin(d) / L / Math.max(.3, maxTurn(Math.max(v, 3), world.course.grip)), -1, 1);
+  }
   // computer driver: racing line, late braking, clean air, boost where it pays. Only the inputs below are its to use.
   think(world, cars, t, dt) {
     const { S, M, step } = world.track, D = this.ai || PRO, I = this.in, v = Math.hypot(this.vx, this.vz), s = S[this.idx], at = k => S[(this.idx + k + M) % M];
     const side = (this.x - s.x) * s.tz - (this.z - s.z) * s.tx, far = 6 + v * .36, n = Math.round(far / step), a = at(n);
     // how fast each coming corner allows, given the room left to brake for it
-    let lim = 99, room = 99;
-    for (let k = 1; k < 34; k++) { const c = at(k).cv * D.a, m = Math.sqrt(c * c + 2 * 17 * D.brake * Math.max(0, k - 2) * step); if (m < lim) lim = m; if (k < 20 && c < room) room = c; }
+    let [lim, room] = this.limit(world, D.a, D.brake);
     let lane = lerp(this.lane || 0, a.line, D.line) + D.wob * (Math.sin(t * .9 + this.seed) + Math.sin(t * .37 + this.seed * 3));
     // a boost can within reach, if it costs no time
-    if (this.nitro < 72 && D.boost && room > 30) { let b = 1e9, bo = 0; for (const k of world.cans) { const f = ((k.i - this.idx) % M + M) % M * step; if (k.t > 0 || f < 5 || f > 26 + v) continue; const c = Math.abs(k.o - side) + f * .05; if (c < b) { b = c; bo = k.o; } } if (b < 3 + D.boost * 3) lane = bo; }
+    if (this.nitro < 72 && D.boost && room > 24) { let b = 1e9, bo = 0; for (const k of world.cans) { const f = ((k.i - this.idx) % M + M) % M * step; if (k.t > 0 || f < 5 || f > 26 + v) continue; const c = Math.abs(k.o - side) + f * .05; if (c < b) { b = c; bo = k.o; } } if (b < 3 + D.boost * 3) lane = bo; }
     // traffic: pass on the side with more room, leave space when level, cover the inside when pressed
     for (const o of cars) {
       if (o === this) continue; const dx = o.x - this.x, dz = o.z - this.z, f = dx * s.tx + dz * s.tz, l = dx * s.tz - dz * s.tx, close = v - (o.vx * s.tx + o.vz * s.tz), os = side + l;
       if (f > 1.5 && f < 7 + Math.max(0, close) * (.7 + D.pass * .7) && Math.abs(os - lane) < 2.8) {
         const L = os - 3.3, R = os + 3.3, inn = Math.sign(at(n + 8).bend) * D.pass * 1.5; lane = R > 6.4 ? L : L < -6.4 ? R : Math.abs(L - side) + inn < Math.abs(R - side) - inn ? L : R;
       } else if (Math.abs(f) <= 3.6 && Math.abs(l) < 3.2) lane = l > 0 ? Math.min(lane, os - 2.9) : Math.max(lane, os + 2.9);
-      else if (D.pass > .8 && f < -3 && f > -13 && close < -1 && room > 34) lane = lerp(lane, os, .6);
+      else if (D.pass > .8 && f < -3 && f > -13 && close < -1 && room > 27) lane = lerp(lane, os, .6);
     }
     this.want = lerp(this.want ?? side, clamp(lane, -6, 6), 1 - Math.exp(-(3 + D.pass * 3) * dt));
     const tx = a.x + a.tz * this.want - this.x, tz = a.z - a.tx * this.want - this.z, L = Math.hypot(tx, tz), go = v > 4 ? Math.atan2(this.vx, this.vz) : this.yaw;
     let d = Math.atan2(tx, tz) - (this.vf < 0 ? this.yaw : this.yaw * .6 + (this.yaw + Math.atan2(Math.sin(go - this.yaw), Math.cos(go - this.yaw))) * .4); d = Math.atan2(Math.sin(d), Math.cos(d));
     const aim = 2 * Math.max(v, 5) * Math.sin(clamp(d, -1.4, 1.4)) / L; I.steer = lerp(I.steer, clamp(aim / Math.max(.3, maxTurn(Math.max(v, 3), world.course.grip)), -1, 1), 1 - Math.exp(-(8 + 14 * D.line) * dt));
-    if (Math.abs(side) > 8) lim = Math.min(lim, 26);
+    if (Math.abs(side) > 8) lim = Math.min(lim, 20);
     I.gas = v > lim + 1.5 ? -1 : v > lim ? 0 : 1; I.drift = false;
     const need = D.boost > .9 ? 8 : D.boost > .7 ? 22 : D.boost ? 45 : 80;
     I.boost = I.gas > 0 && !this.air && Math.abs(d) < .2 && this.nitro > (I.boost ? 1 : need) && lim > v + 4 && room > v * (D.boost > .7 ? .95 : 1.15);
@@ -152,9 +165,12 @@ class Buggy {
     this.air = this.w.some(w => w.on) ? 0 : this.air + dt; if (far) this.idx = ((T.prog % world.track.M) + world.track.M) % world.track.M; this.locate(world); this.prog = T.prog;
   }
   pack() { const r = v => Math.round(v * 100) / 100; return [r(this.x), r(this.y), r(this.z), r(this.yaw % 6.283185), r(this.pitch), r(this.roll), r(this.vx), r(this.vy), r(this.vz), r(this.yawR), r(this.in.steer), this.boosting ? 1 : 0, this.prog, r(this.done || 0)]; }
-  unpack(a) {
+  unpack(a, lag) {
     if (!Array.isArray(a) || a.length !== 14 || !a.every(Number.isFinite)) return; const c = v => clamp(v, -80, 80);
-    this.net = { age: 0, x: clamp(a[0], -400, 400), y: clamp(a[1], -80, 200), z: clamp(a[2], -400, 400), yaw: a[3], pitch: clamp(a[4], -1, 1), roll: clamp(a[5], -1, 1), vx: c(a[6]), vy: c(a[7]), vz: c(a[8]), yawR: clamp(a[9], -4, 4), prog: Math.round(clamp(a[12], -100, 1e5)) }; this.in.steer = clamp(a[10], -1, 1); this.boosting = !!a[11]; if (a[13] > 0 && !this.done) this.done = a[13];
+    this.net = { age: 0, x: clamp(a[0], -400, 400), y: clamp(a[1], -80, 200), z: clamp(a[2], -400, 400), yaw: a[3], pitch: clamp(a[4], -1, 1), roll: clamp(a[5], -1, 1), vx: c(a[6]), vy: c(a[7]), vz: c(a[8]), yawR: clamp(a[9], -4, 4), prog: Math.round(clamp(a[12], -100, 1e5)) }; this.in.steer = clamp(a[10], -1, 1); this.boosting = !!a[11];
+    // the report left the other machine a moment ago: carry the car on along its curve to where it is now
+    const T = this.net; for (let t = clamp(+lag || 0, 0, .4); t > 0; t -= .05) { const h = Math.min(t, .05), s = Math.sin(T.yawR * h), k = Math.cos(T.yawR * h), x = T.vx; T.vx = x * k + T.vz * s; T.vz = T.vz * k - x * s; T.x += T.vx * h; T.z += T.vz * h; T.yaw += T.yawR * h; }
+    if (a[13] > 0 && !this.done) this.done = a[13];
   }
   draw(dt, far) {
     const m = this.model; m.far(!!far); m.g.position.set(this.x, this.y, this.z); m.g.rotation.set(0, this.yaw, 0); m.body.rotation.set(-this.pitch, 0, this.roll);
