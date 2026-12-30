@@ -1,5 +1,5 @@
 // Multiplayer link: a room on the server, what everyone in it has announced, and car positions as they arrive.
-const ONLINE = '';        // address of the server that hosts shared races, shown on copies of the page that have none
+const ONLINE = 'https://buggy-dust-rally.onrender.com';        // address of the server that hosts shared races, shown on copies of the page that have none
 class Net {
   constructor(on) { this.on = on; this.peers = new Map(); this.id = 0; this.code = ''; }
   static get here() { return /^https?:$/.test(location.protocol) && !window.claude; }       // the shared page on claude.ai has no server behind it
