@@ -1,0 +1,9 @@
+{
+  "name": "buggy-dust-rally",
+  "version": "1.0.0",
+  "private": true,
+  "description": "브라우저 3D 오프로드 버기 레이싱, 실시간 멀티플레이",
+  "scripts": { "start": "node server/server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}
