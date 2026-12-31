@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), LAPS = 3;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('buggy.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('buggy.' + k, JSON.stringify(v)); } catch {} } };
-const opt = Object.assign({ course: 0, car: 0, level: 1, paint: 0, fill: true, nick: '레이서' + (10 + Math.random() * 90 | 0), mute: false, gfx: -1, help: 0 }, store.get('opt', {}));
+const opt = Object.assign({ course: 0, car: 0, level: 1, paint: 0, fill: true, nick: '레이서' + (10 + Math.random() * 90 | 0), mute: false, gfx: -1, aid: 1, ctl: 0 }, store.get('opt', {}));
 const fmt = t => { const c = Math.round(t * 100), m = Math.floor(c / 6000); return m + ':' + String(Math.floor(c % 6000 / 100)).padStart(2, '0') + '.' + String(c % 100).padStart(2, '0'); };
 
 let renderer, scene, cam, world, cars = [], me, state = 'menu', clock = 0, count = 0, lapAt = 0, bestLap = 0, order = [], view = 0, shake = 0, camYaw = 0, toastT = 0, wrong = 0, lost = 0, orbit = 2.2, bigT = 0, autopilot = false, quality = 1, post = null, pmrem, fx, ambient, frozen = false;
@@ -10,7 +10,7 @@ const camP = new THREE.Vector3(), look = new THREE.Vector3();
 
 // ---------- input
 const key = { left: 0, right: 0, up: 0, down: 0, drift: 0, boost: 0 };
-let touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches), pad = 0, padId = null;
+let touch = matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover:hover)').matches), pad = 0;
 const MAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'drift', ShiftLeft: 'boost', ShiftRight: 'boost', KeyX: 'boost' };
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement) return;
@@ -24,18 +24,37 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') !$('panel').hidden ? resume() : pause();
 });
 addEventListener('keyup', e => { if (MAP[e.code]) key[MAP[e.code]] = 0; });
-const clearKeys = () => { for (const k in key) key[k] = 0; for (const b of $('touch').children) b.classList.remove('on'); pad = 0; padId = null; $('pad').querySelector('i').style.transform = ''; };
+const clearKeys = () => { for (const k in key) key[k] = 0; for (const b of $('touch').children) b.classList.remove('on'); pad = 0; fingers.clear(); steerNow(); };
 // Touch controls appear as soon as a finger is used, and leave when driving keys are.
 function setTouch(v) {
-  if (touch === v) return; touch = v; clearKeys(); keysText();
+  if (touch === v) return; touch = v; control();
   $('touch').hidden = !v || $('hud').hidden; document.body.classList.toggle('touching', v);
 }
 addEventListener('pointerdown', e => e.pointerType === 'touch' && setTouch(true), true);
 const knob = $('pad').querySelector('i');
-function steerTo(x) { const r = $('pad').getBoundingClientRect(), half = r.width / 2 - 36, d = clamp((x - r.left - r.width / 2) / half, -1, 1); pad = Math.abs(d) < .08 ? 0 : -d; knob.style.transform = `translateX(${d * half}px)`; }
-$('pad').addEventListener('pointerdown', e => { e.preventDefault(); padId = e.pointerId; try { $('pad').setPointerCapture(padId); } catch {} $('pad').classList.add('on'); steerTo(e.clientX); });
-addEventListener('pointermove', e => e.pointerId === padId && steerTo(e.clientX));
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (e.pointerId !== padId) return; padId = null; pad = 0; knob.style.transform = ''; $('pad').classList.remove('on'); });
+// Three ways to steer on a phone: arrow buttons, tilting the phone, or sliding a thumb from wherever it lands.
+const ARROWS = 0, TILT = 1, SLIDE = 2, fingers = new Map(), zone = $('steer');
+function steerNow() {
+  const f = [...fingers.values()].pop(); pad = 0; let l = 0, r = 0;
+  if (f && opt.ctl === ARROWS) { l = +(f.x < ($('aL').getBoundingClientRect().right + $('aR').getBoundingClientRect().left) / 2); r = 1 - l; }
+  if (f && opt.ctl === SLIDE) { const d = clamp((f.x - f.x0) / 60, -1, 1); if (Math.abs(f.x - f.x0) > 60) f.x0 = f.x - Math.sign(d) * 60; pad = Math.abs(d) < .06 ? 0 : -d; const q = zone.getBoundingClientRect(); $('pad').style.left = Math.max(98, f.x0 - q.left) + 'px'; $('pad').style.top = f.y0 - q.top + 'px'; knob.style.transform = `translateX(${d * 60}px)`; }
+  else { $('pad').style.left = $('pad').style.top = knob.style.transform = ''; }
+  key.left = l; key.right = r; $('aL').classList.toggle('on', !!l); $('aR').classList.toggle('on', !!r); $('pad').classList.toggle('on', !!f);
+}
+zone.addEventListener('pointerdown', e => { e.preventDefault(); try { zone.setPointerCapture(e.pointerId); } catch {} fingers.set(e.pointerId, { x: e.clientX, x0: e.clientX, y0: e.clientY }); steerNow(); });
+addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (f) { f.x = e.clientX; steerNow(); } });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (fingers.delete(e.pointerId)) steerNow(); });
+let tilt = 0, tiltAt = 0, tiltAsked = false;
+function onTilt(e) {
+  if (e.beta === null || e.gamma === null) return; const R = Math.PI / 180, b = e.beta * R, c = e.gamma * R, a = (screen.orientation?.angle ?? window.orientation ?? 0) * R;
+  const ux = -Math.cos(b) * Math.sin(c), uy = Math.sin(b), t = Math.asin(clamp(ux * Math.cos(a) - uy * Math.sin(a), -1, 1)) / R;      // how far the right edge of the screen is raised
+  tilt = Math.abs(t) < 2 ? 0 : clamp((t - Math.sign(t) * 2) / 22, -1, 1); tiltAt = performance.now();
+}
+// iPhones hand out the sensor only when asked during a tap
+async function askTilt() { if (tiltAsked || opt.ctl !== TILT || !touch) return; tiltAsked = true; try { if (window.DeviceOrientationEvent?.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') { tiltAsked = false; return; } } catch { tiltAsked = false; return; } addEventListener('deviceorientation', onTilt); }
+addEventListener('click', askTilt, true);
+function control() { $('touch').dataset.m = opt.ctl; $('ctlSet').hidden = !touch; clearKeys(); keysText(); }
+function noTilt() { opt.ctl = ARROWS; [...$('ctl').children].forEach((b, i) => b.setAttribute('aria-pressed', i === ARROWS)); control(); say('기울기 센서를 쓸 수 없어 화살표로 바꿨습니다', 3); }
 for (const b of $('touch').querySelectorAll('button')) {
   const k = b.dataset.k, set = v => e => { e.preventDefault(); key[k] = v; b.classList.toggle('on', !!v); };
   b.addEventListener('pointerdown', set(1)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, set(0));
@@ -57,20 +76,24 @@ async function full() {
 for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { fullAt = performance.now(); for (const id of ['bFull', 'mFull']) $(id).textContent = isFull() ? '전체화면 끄기' : '전체화면'; if (isFull()) $('note').hidden = true; if (renderer) resize(); });
 addEventListener('blur', () => { clearKeys(); if (performance.now() - fullAt > 1200) pause(true); });
 const KEYS = $('keys').textContent;
-function keysText() { $('keys').textContent = touch ? '자동으로 가속합니다. 왼손으로 핸들을 좌우로 밀고, 오른손으로 브레이크, 드리프트, 부스트를 누르세요.' : KEYS; }
+function keysText() { $('keys').textContent = touch ? '자동으로 가속합니다. ' + ['왼쪽 화살표를 눌러 방향을 바꿉니다.', '휴대폰을 핸들처럼 기울여 방향을 바꿉니다.', '화면 왼쪽을 누른 채 좌우로 밀어 방향을 바꿉니다.'][opt.ctl] + ' 꺾으면서 브레이크를 누르면 드리프트합니다.' : KEYS; }
 document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 
 function drive(dt) {
   if (autopilot) { me.think(world, cars, clock, dt); return; }
   const I = me.in; let s = key.left - key.right, gas = key.down ? -1 : key.up || touch ? 1 : 0, drift = key.drift, boost = key.boost;
-  let analog = padId !== null; if (analog) s = pad;
+  let analog = false, soft = 1.5;
+  if (touch && opt.ctl === SLIDE) { s = pad; analog = fingers.size > 0; } else if (touch && opt.ctl === TILT) { s = tilt; analog = true; soft = 1.15; }
+  if (touch && key.down && Math.abs(s) > .5 && me.vf > 13) { drift = 1; gas = 0; }        // braking in a bend slides the tail, as phone racers do
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.connected);
   if (gp) { const b = i => gp.buttons[i]?.value || 0; if (Math.abs(gp.axes[0]) > .14) { s = -gp.axes[0]; analog = true; } if (b(7) > .1) gas = b(7); if (b(6) > .1) gas = -b(6); drift = drift || b(0) > .5; boost = boost || b(2) > .5 || b(5) > .5; }
   const r = (s === 0 ? 8 : s * I.steer < 0 ? 12 : 4.5) * dt;
-  if (analog) s = Math.sign(s) * Math.abs(s) ** 1.5;           // gentle near the middle
-  if (opt.help === 0 && state === 'race' && me.vf > 3) {       // help: hold the road between key presses, ease off before bends
-    const g = me.off < 14 ? me.guide(world) : 0; s = s && s * g < 0 ? s * .8 : clamp(s + g * (s ? .3 : .45), -1, 1);
-    if (gas > 0 && !drift) { const [lim] = me.limit(world, 1, .8); if (me.vf > lim + 3) gas = -.7; else if (me.vf > lim + .5) gas = 0; }
+  if (analog) s = Math.sign(s) * Math.abs(s) ** soft;           // gentle near the middle
+  if (opt.aid < 2 && state === 'race' && me.vf > 3) {       // help: hold the road between key presses, ease off before bends
+    const g = me.guide(world), edge = clamp((me.off - 4) / 4, 0, 1), out = s * g < 0;      // edge: 0 on the road, 1 as the wheels leave it
+    const [idle, back, keep, pull] = opt.aid ? [.22, .7, .5, .35] : [.75, 1, .25, .6];
+    s = !s ? g * lerp(idle, back, edge) : out ? s * lerp(.8, keep, edge) + g * edge * pull : clamp(s * (analog ? 1 : .75) + g * .4, -1, 1);
+    if (gas > 0 && !drift) { const [lim] = me.limit(world, touch ? .94 : 1, touch ? .7 : .8); if (me.vf > lim + 3) gas = -.7; else if (me.vf > lim + .5) gas = 0; }
   }
   I.steer = analog ? lerp(I.steer, s, Math.min(1, 10 * dt)) : I.steer + clamp(s - I.steer, -r, r);
   I.gas = gas; I.drift = !!drift; I.boost = !!boost;
@@ -144,11 +167,11 @@ function grid(r) {      // r: a shared race, otherwise a race against the comput
 }
 function load() { if (world) world.dispose(); world = buildWorld(scene, COURSES[opt.course], pmrem); const wc = world.course; FX.mud.value.copy(v3(lin(wc.rut))); const U = ambient.material.uniforms; U.wind.value.set(...wc.wind); U.sz.value = wc.air[4]; U.col.value.set(...wc.air.slice(0, 3).map((v, i) => v * (world.sunC.getComponent(i) * .4 + .3)), wc.air[3]); SOFT.sunC.value.copy(world.sunC); SOFT.ambC.value.copy(v3(lin(wc.sky[0]))).add(v3(lin(wc.sky[1]))).multiplyScalar(.5); renderer.shadowMap.needsUpdate = true; grid(); drawMapBase(); }
 function stage(s) {
-  clearKeys(); state = s; count = 3.6; shown = 9; $('menu').hidden = $('panel').hidden = true; $('hud').hidden = false; $('touch').hidden = !touch; document.body.classList.toggle('touching', touch); document.activeElement?.blur(); view = view || 0; snapCam();
+  clearKeys(); state = s; count = 3.6; shown = 9; $('menu').hidden = $('panel').hidden = true; home(); $('hud').hidden = false; $('touch').hidden = !touch; document.body.classList.toggle('touching', touch); document.activeElement?.blur(); view = view || 0; snapCam();
   const b = store.get('best2.' + COURSES[opt.course].id, 0); $('best').textContent = b ? '최고 랩 ' + fmt(b) : '';
 }
 function start() { audio(); if (net && net.code) { hostStart(); return; } store.set('opt', opt); grid(); stage('count'); }
-function toMenu() { if (race) { net.set({ out: race.id }); race = null; } state = 'menu'; if (world.course !== COURSES[opt.course]) load(); else grid(); $('menu').hidden = false; $('hud').hidden = $('touch').hidden = $('panel').hidden = true; $('big').textContent = ''; roomUI(); }
+function toMenu() { home(); if (race) { net.set({ out: race.id }); race = null; } state = 'menu'; if (world.course !== COURSES[opt.course]) load(); else grid(); $('menu').hidden = false; $('hud').hidden = $('touch').hidden = $('panel').hidden = true; $('big').textContent = ''; roomUI(); }
 
 // ---------- racing together. The first person in the room is its host; computer drivers run on the first racer's machine.
 let net = null, race = null, seen = '', sentAt = 0, multi = false;
@@ -215,9 +238,10 @@ function setMode(m) { if (multi && !m && net && net.code) { net.leave(); history
 let held;
 function pause(auto) {
   if (state !== 'race' && state !== 'count' && state !== 'wait') return; if (race && auto) return; if (!race) { held = state; state = 'pause'; }
-  $('ptitle').textContent = race ? '메뉴' : '일시정지'; $('rank').replaceChildren(); $('pnote').textContent = race ? '함께 달리는 중이라 경주는 멈추지 않습니다.' : COURSES[opt.course].name + ', ' + Math.min(LAPS, me.lap + 1) + '번째 바퀴'; $('pGo').textContent = '계속하기'; $('pGo').hidden = false; $('pRe').hidden = !!race; $('pMenu').textContent = race ? '대기실로' : '코스 선택으로'; $('panel').hidden = false; $('pGo').focus();
+  $('ptitle').textContent = race ? '메뉴' : '일시정지'; $('rank').replaceChildren(); $('pnote').textContent = race ? '함께 달리는 중이라 경주는 멈추지 않습니다.' : COURSES[opt.course].name + ', ' + Math.min(LAPS, me.lap + 1) + '번째 바퀴'; $('pGo').textContent = '계속하기'; $('pGo').hidden = false; $('pRe').hidden = !!race; $('pMenu').textContent = race ? '대기실로' : '코스 선택으로'; $('pnote').after($('driving')); $('panel').hidden = false; $('pGo').focus();
 }
-function resume() { if (state === 'pause') state = held; else if (state === 'done') return; $('panel').hidden = true; clearKeys(); document.activeElement?.blur(); }
+function resume() { if (state === 'pause') state = held; else if (state === 'done') return; $('panel').hidden = true; home(); clearKeys(); document.activeElement?.blur(); }
+function home() { $('gfx').parentNode.before($('driving')); }
 let record = '';
 function results() {
   const M = world.track.M, place = order.indexOf(me) + 1, live = !!race, rows = order.map(c => ({ c, t: c.done || (live ? 0 : clock * LAPS * M / Math.max(c.prog, 1)) })); if (!live) rows.sort((a, b) => a.t - b.t);
@@ -234,11 +258,16 @@ function step(dt) { // one physics step
   const M = world.track.M;
   for (const c of cars) if (own(c)) c.net = null; else if (!c.net) { c.unpack(c.pack()); c.net.vx = c.net.vy = c.net.vz = 0; }
   if (state === 'count' || state === 'wait') { if (state === 'count') count -= dt; for (const c of cars) { if (c.net) { c.follow(world, dt); continue; } const g = c.in; g.gas = g.steer = 0; g.boost = g.drift = false; c.step(world, dt); } return; }
+  if (!clock && touch && opt.ctl === TILT && performance.now() - tiltAt > 1500) noTilt();
   clock += dt;
   for (const c of cars) {
     if (c === me) { if (state === 'done') me.think(world, cars, clock, dt); else drive(dt); }
     else if (!c.net) c.think(world, cars, clock, dt);
     if (c.net) c.follow(world, dt); else c.step(world, dt);
+    if (c === me && state === 'race') {      // wedged against a rock or far from the road: put back on it
+      const far = me.off > (opt.aid < 2 ? 18 : 40), jam = me.in.gas && !me.air && Math.hypot(me.vx, me.vz) < 1.6; lost = far || jam ? lost + dt : Math.max(0, lost - dt * 3);
+      if (lost > .5) say('코스로 되돌립니다', .3); if (lost > 2 || (world.course.sea !== undefined && me.y < world.course.sea + .2)) respawn(me);
+    }
     if (c !== me && !c.net && (world.course.sea !== undefined && c.y < world.course.sea + .2 || c.stuck > 2.5 || c.off > 32)) { respawn(c); c.stuck = 0; }
     const lap = Math.floor(c.prog / M);
     if (lap > c.lap) { c.lap = lap; if (c === me && state === 'race') { const t = clock - lapAt; lapAt = clock; if (!bestLap || t < bestLap) bestLap = t; if (lap < LAPS) { say((lap === LAPS - 1 ? '마지막 바퀴, ' : '랩 ') + fmt(t), 2.4); beep(740, .2); } }
@@ -262,7 +291,7 @@ function camera(dt) {
   if (cam.view?.enabled) cam.clearViewOffset();
   const v = Math.hypot(me.vx, me.vz), fw = v > 4 && me.vf > 0 ? Math.atan2(me.vx, me.vz) : me.yaw; let d = me.yaw + Math.atan2(Math.sin(fw - me.yaw), Math.cos(fw - me.yaw)) * .45 - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-6.5 * dt));
   shake *= Math.exp(-7 * dt); const sh = calm ? 0 : shake + (me.boosting ? .035 : 0), r = () => (Math.random() - .5) * sh, s = Math.sin(camYaw), c = Math.cos(camYaw);
-  cam.fov = lerp(cam.fov, 62 + Math.min(v, 42) * .5 + (me.boosting && !calm ? 7 : 0), 1 - Math.exp(-5 * dt));
+  cam.fov = lerp(cam.fov, 62 + Math.max(0, 1 - cam.aspect) * 30 + Math.min(v, 42) * .5 + (me.boosting && !calm ? 7 : 0), 1 - Math.exp(-5 * dt));
   if (view === 2) { const y = me.yaw; cam.position.set(me.x + Math.sin(y) * .55, me.y + 1.15, me.z + Math.cos(y) * .55); cam.rotation.set(me.pitch * .7 - .06, y + Math.PI, -me.roll * .6, 'YXZ'); cam.position.y += r(); return; }
   const D = view ? 9.6 : 6.6, hgt = view ? 4.3 : 2.7, tx = me.x - s * D, tz = me.z - c * D;
   camP.x = tx; camP.z = tz; camP.y = lerp(camP.y, me.y + hgt - clamp(me.vy, -9, 9) * .06, 1 - Math.exp(-9 * dt)); camP.y = Math.max(camP.y, world.height(tx, tz) + 1.1);
@@ -289,7 +318,7 @@ function events(dt) {
   }
   if (state !== 'race') return; mark();
   const s = world.track.S[me.idx]; wrong = Math.sin(me.yaw) * s.tx + Math.cos(me.yaw) * s.tz < -.4 && me.vf > 4 ? wrong + dt : 0; if (wrong > 1) say('반대 방향입니다', .4);
-  lost = me.off > 40 ? lost + dt : 0; if (lost > 0) say('코스를 벗어났습니다', .4); if (lost > 2 || (world.course.sea !== undefined && me.y < world.course.sea + .2)) respawn(me);
+
 }
 
 let lastT = 0, shown = 9, slow = 0;
@@ -326,13 +355,14 @@ function boot() {
   if (opt.gfx < 0 || opt.gfx > 2) opt.gfx = touch ? 1 : 2; FX.tier = TIERS[opt.gfx | 0]; pmrem = new THREE.PMREMGenerator(renderer);
   if (FX.hdr) { post = new Post(renderer); post.blurOn = !calm; } else { renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .7; }
   cam = new THREE.PerspectiveCamera(60, 1, .2, 3200);
-  for (const [k, l] of [['course', COURSES], ['car', CARS], ['level', LEVELS], ['paint', PAINTS], ['help', [0, 1]]]) opt[k] = pick(opt[k], l);
+  for (const [k, l] of [['course', COURSES], ['car', CARS], ['level', LEVELS], ['paint', PAINTS], ['aid', [0, 1, 2]], ['ctl', [0, 1, 2]]]) opt[k] = pick(opt[k], l);
   makeDust(); makeMarks(); ambient.geometry.setDrawRange(0, FX.tier.amb); resize(); addEventListener('resize', resize); load();
   picks('courses', COURSES, 'course', o => `${o.name}<small>${o.note}</small>`, () => { load(); tell(); });
   picks('cars', CARS, 'car', o => `${o.name}<span class="stat">${['속도', '가속', '접지'].map((n, i) => `${n}<i style="width:${o.stat[i] * 20}%"></i>`).join('')}</span>`, () => { grid(); tell(); });
   picks('paints', PAINTS, 'paint', o => `<i style="background:${o[1]}"></i>`, () => { grid(); tell(); }); PAINTS.forEach((p, i) => { $('paints' + i).title = p[0]; $('paints' + i).setAttribute('aria-label', p[0]); });
   picks('levels', LEVELS, 'level', o => o.name, () => { grid(); tell(); });
-  picks('help', [{ name: '켜기' }, { name: '끄기' }], 'help', o => o.name);
+  picks('ctl', [['화살표', '좌우 버튼'], ['기울이기', '휴대폰을 핸들처럼'], ['밀기', '엄지로 좌우']], 'ctl', o => `${o[0]}<small>${o[1]}</small>`, control); control();
+  picks('aid', ['많이', '조금', '끄기'], 'aid', o => o);
   picks('gfx', TIERS, 'gfx', o => o.name, () => { FX.tier = TIERS[opt.gfx]; quality = 1; slow = 0; ambient.geometry.setDrawRange(0, FX.tier.amb); resize(); load(); });
   $('load').hidden = true; $('setup').hidden = false; $('go').onclick = $('pRe').onclick = start; $('pGo').onclick = resume; $('pMenu').onclick = toMenu; $('bPause').onclick = () => pause();
   const mute = () => setT('bMute', opt.mute ? '소리 켜기' : '소리 끄기'); mute(); $('bMute').onclick = e => { opt.mute = !opt.mute; store.set('opt', opt); if (snd) snd.out.gain.value = opt.mute ? 0 : .5; mute(); e.currentTarget.blur(); };

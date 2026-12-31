@@ -125,7 +125,7 @@ class Buggy {
   guide(world) {
     const { S, M, step } = world.track, s = S[this.idx], v = Math.hypot(this.vx, this.vz), a = S[(this.idx + Math.round((6 + v * .4) / step)) % M], side = clamp((this.x - s.x) * s.tz - (this.z - s.z) * s.tx, -4.5, 4.5);
     const tx = a.x + a.tz * side - this.x, tz = a.z - a.tx * side - this.z, L = Math.hypot(tx, tz); let d = Math.atan2(tx, tz) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-    return Math.abs(d) > 1.2 ? 0 : clamp(2 * Math.max(v, 5) * Math.sin(d) / L / Math.max(.3, maxTurn(Math.max(v, 3), world.course.grip)), -1, 1);
+    return Math.abs(d) > 1.2 ? Math.sign(d) : clamp(2 * Math.max(v, 5) * Math.sin(d) / L / Math.max(.3, maxTurn(Math.max(v, 3), world.course.grip)), -1, 1);
   }
   // computer driver: racing line, late braking, clean air, boost where it pays. Only the inputs below are its to use.
   think(world, cars, t, dt) {

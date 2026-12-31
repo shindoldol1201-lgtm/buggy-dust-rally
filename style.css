@@ -47,9 +47,6 @@ legend{font-weight:700;padding:0 0 6px}
 #touch button{position:fixed;bottom:22px;width:78px;height:78px;padding:0;border-radius:50%;background:#111111a0;color:#fff;font-size:14px;display:grid;place-items:center;border:2px solid #ffffffb0}
 #touch button.on{background:#fff;color:#111}
 #touch svg{width:38px;fill:#fff}
-#pad{position:fixed;left:14px;bottom:18px;width:184px;height:88px;border-radius:44px;background:#111111a0;border:2px solid #ffffffb0;display:flex;align-items:center;justify-content:space-between;padding:0 8px;touch-action:none}
-#pad i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border-radius:50%;background:#ffffffd0}#pad.on i{background:#fff}
-#touch [data-k=drift]{right:16px}#touch [data-k=boost]{right:16px;bottom:112px}#touch [data-k=down]{right:102px}
 .touching #dash{bottom:206px;width:150px}.touching #kmh{font-size:44px}
 
 #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px;background:#fff;color:var(--ink);border-radius:10px;display:grid;gap:16px;touch-action:pan-y}
@@ -64,11 +61,11 @@ legend{font-weight:700;padding:0 0 6px}
   h1{font-size:32px}#keys{font-size:13px}
   #place{left:16px}#place b{font-size:54px}
   #laps{left:16px;top:74px;transform:none;text-align:left}#laps b{font-size:26px}
-  #map{width:112px;height:112px}#tools{top:128px;width:160px;flex-wrap:wrap;justify-content:flex-end}#touch button{width:74px;height:74px}#touch [data-k=down]{right:98px}#pad{width:170px}
+  #map{width:112px;height:112px}#tools{top:128px;width:160px;flex-wrap:wrap;justify-content:flex-end}
   #toast{font-size:20px;top:30%}
   .touching #dash{left:16px;right:auto;bottom:auto;top:134px;width:120px;text-align:left}.touching #kmh{font-size:34px}
 }
-@media(max-height:520px){#go{min-height:52px}#map{width:104px;height:104px}#tools{top:118px}#kmh{font-size:44px}.touching #dash{bottom:20px;right:210px;width:130px}#touch button{width:68px;height:68px}#touch [data-k=boost]{bottom:98px}}
+@media(max-height:520px){#go{min-height:52px}#map{width:104px;height:104px}#tools{top:118px}#kmh{font-size:44px}.touching #dash{bottom:20px;right:236px;width:130px}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-height:780px){#start{position:sticky;bottom:0;background:var(--hot);padding-block:8px;z-index:1}#menu{padding-bottom:0}#setup{padding-bottom:12px}}
 
@@ -110,3 +107,13 @@ legend{font:400 18px/1 var(--han);transform:skewX(-9deg);padding-bottom:8px}
 #tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}#tags span{position:absolute;left:0;top:0;background:#0c0c0cd0;color:#fff;font:600 14px/1 "IBM Plex Sans KR",sans-serif;padding:5px 9px;white-space:nowrap;will-change:transform}
 @media(max-height:960px){#start{position:sticky;bottom:0;background:var(--hot);padding-block:8px;z-index:1}#menu{padding-bottom:0;justify-content:flex-start}#setup{padding-bottom:12px}}
 @media(max-width:1000px){#toast{top:35%}}
+/* phone controls: the whole lower left steers, the right thumb has two big buttons */
+#steer{position:fixed;left:0;bottom:0;width:50%;height:58%;touch-action:none}
+#steer b{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));width:104px;height:104px;display:grid;place-items:center;background:#111111a0;border:2px solid #ffffffb0;border-radius:22px}#steer b.on{background:#fff}#steer b.on svg{fill:#111}#steer b svg{width:54px}
+#aL{left:max(16px,env(safe-area-inset-left))}#aR{left:calc(max(16px,env(safe-area-inset-left)) + 116px)}
+#pad{position:absolute;left:112px;top:calc(100% - 72px);width:184px;height:72px;margin:-36px -92px;border-radius:36px;background:#111111a0;border:2px solid #ffffffb0;pointer-events:none}#pad i{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:#ffffffd0}#pad.on i{background:#fff}
+#touch:not([data-m="2"]) #pad,#touch:not([data-m="0"]) #steer b,#touch[data-m="1"] #steer{display:none}
+#touch button{width:96px;height:96px;bottom:max(20px,env(safe-area-inset-bottom));font-size:16px}#touch [data-k=boost]{right:max(16px,env(safe-area-inset-right))}#touch [data-k=down]{right:calc(max(16px,env(safe-area-inset-right)) + 108px)}
+#touch[data-m="1"] [data-k=down]{right:auto;left:max(16px,env(safe-area-inset-left))}
+#driving{display:grid;gap:inherit}#driving fieldset{min-width:0}#panel #driving{gap:14px}#panel .row button[aria-pressed=true]{background:#0c0c0c;color:#fff}#driving small{display:block;font-weight:400;font-size:13px}
+@media(max-width:480px){#steer b{width:84px;height:84px}#aR{left:104px}#steer b svg{width:46px}#touch button{width:80px;height:80px;font-size:15px}#touch [data-k=boost]{right:12px}#touch [data-k=down]{right:100px}}

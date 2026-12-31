@@ -23,9 +23,8 @@
 <p id="big" aria-live="assertive"></p>
 
 <div id="touch" hidden>
-  <div id="pad" role="img" aria-label="핸들. 좌우로 밀어 방향을 바꿉니다"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg><i></i><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></div>
+  <div id="steer" role="img" aria-label="방향 조작"><b id="aL"><svg viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z"/></svg></b><b id="aR"><svg viewBox="0 0 24 24"><path d="m8 4 10 8-10 8z"/></svg></b><div id="pad"><i></i></div></div>
   <button data-k="down" type="button">브레이크</button>
-  <button data-k="drift" type="button">드리프트</button>
   <button data-k="boost" type="button">부스트</button>
 </div>
 
@@ -44,7 +43,8 @@
     <fieldset><legend>버기</legend><div id="cars" class="row"></div></fieldset>
     <fieldset><legend>도색</legend><div id="paints" class="row"></div></fieldset>
     <fieldset><legend>AI 운전 실력</legend><div id="levels" class="row"></div></fieldset>
-    <fieldset><legend>운전 도움 (핸들 보조, 굽이 앞 감속)</legend><div id="help" class="row"></div></fieldset>
+    <div id="driving"><fieldset id="ctlSet" hidden><legend>휴대폰 조작</legend><div id="ctl" class="row"></div></fieldset>
+    <fieldset><legend>운전 도움 (핸들 보조, 굽이 앞 감속)</legend><div id="aid" class="row"></div></fieldset></div>
     <fieldset><legend>그래픽</legend><div id="gfx" class="row"></div></fieldset>
     <div id="start"><button id="go" type="button">출발하기</button><button id="mFull" type="button">전체화면</button></div>
     <p id="note" role="status" hidden></p>
