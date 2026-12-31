@@ -52,7 +52,7 @@ function onTilt(e) {
 }
 // iPhones hand out the sensor only when asked during a tap
 async function askTilt() { if (tiltAsked || opt.ctl !== TILT || !touch) return; tiltAsked = true; try { if (window.DeviceOrientationEvent?.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') { tiltAsked = false; return; } } catch { tiltAsked = false; return; } addEventListener('deviceorientation', onTilt); }
-addEventListener('click', askTilt, true);
+addEventListener('click', askTilt);       // after the button's own handler, so picking 기울이기 asks at once
 function control() { $('touch').dataset.m = opt.ctl; $('ctlSet').hidden = !touch; clearKeys(); keysText(); }
 function noTilt() { opt.ctl = ARROWS; [...$('ctl').children].forEach((b, i) => b.setAttribute('aria-pressed', i === ARROWS)); control(); say('기울기 센서를 쓸 수 없어 화살표로 바꿨습니다', 3); }
 for (const b of $('touch').querySelectorAll('button')) {
